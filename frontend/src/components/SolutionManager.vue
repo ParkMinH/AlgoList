@@ -8,6 +8,9 @@ const props = defineProps({
 
 // 풀이 목록
 const solutions = ref([])
+const selectedSolution = ref(null)
+const isLoadingSolution = ref(false)
+const solutionDetailError = ref('')
 
 // 업로드 폼 데이터
 const showUploadForm = ref(false)
@@ -74,6 +77,40 @@ async function fetchSolutions(userProblemId) {
   solutions.value = await response.json()
 }
 
+async function fetchSolutionDetail(solutionId) {
+  solutionDetailError.value = ''
+  selectedSolution.value = null
+
+  try {
+    isLoadingSolution.value = true
+    const response = await fetch(`/api/solutions/detail/${solutionId}`, {
+      credentials: 'include' // 세션 쿠키
+    })
+
+    if (!response.ok) {
+      solutionDetailError.value = '풀이 상세 정보를 불러올 수 없습니다.'
+      return
+    }
+
+    selectedSolution.value = await response.json()
+  } catch (error) {
+    console.error('풀이 상세 조회 실패:', error)
+    solutionDetailError.value = '서버에 연결할 수 없습니다.'
+  } finally {
+    isLoadingSolution.value = false
+  }
+}
+
+function toggleSolutionDetail(solutionId) {
+  if (selectedSolution.value?.solutionId === solutionId) {
+    selectedSolution.value = null
+    solutionDetailError.value = ''
+    return
+  }
+
+  fetchSolutionDetail(solutionId)
+}
+
 async function readErrorMessage(response, fallbackMessage) {
   try {
     const data = await response.json()
@@ -88,11 +125,15 @@ watch(() => props.selectedItem, async (newItem) => {
   if (newItem) {
     try {
       await fetchSolutions(newItem.userProblemId)
+      selectedSolution.value = null
+      solutionDetailError.value = ''
     } catch (error) {
       console.error('풀이 목록 조회 실패:', error)
     }
   } else {
     solutions.value = []
+    selectedSolution.value = null
+    solutionDetailError.value = ''
   }
 })
 
@@ -156,6 +197,7 @@ async function uploadFile() {
     }
 
     await fetchSolutions(props.selectedItem.userProblemId)
+    selectedSolution.value = null
     showUploadForm.value = false
     algorithm.value = ''
     type.value = 'FIRST'
@@ -176,6 +218,10 @@ async function deleteSolution(id) {
       credentials: 'include' // 세션 쿠키
     })
     solutions.value = solutions.value.filter(s => s.solutionId !== id)
+    if (selectedSolution.value?.solutionId === id) {
+      selectedSolution.value = null
+      solutionDetailError.value = ''
+    }
   } catch (error) {
     console.error('삭제 실패:', error)
   }
@@ -224,14 +270,31 @@ async function deleteSolution(id) {
 
     <!-- 풀이 목록 -->
     <div v-if="solutions.length > 0" class="solution-list">
-      <div v-for="sol in solutions" :key="sol.solutionId" class="solution-item">
+      <div
+        v-for="sol in solutions"
+        :key="sol.solutionId"
+        :class="['solution-item', { active: selectedSolution?.solutionId === sol.solutionId }]"
+        @click="toggleSolutionDetail(sol.solutionId)"
+      >
         <span class="solution-info">
           Main_{{ selectedItem.problem.number }}_{{ username }}_{{ sol.algorithm }}_{{ sol.type === 'FIRST' ? '첫시도' : sol.type === 'RECAP' ? '복습' : '최적화' }}.{{ sol.language === 'java' ? 'java' : sol.language === 'python' ? 'py' : 'cpp' }}
         </span>
-        <button class="delete-btn" @click="deleteSolution(sol.solutionId)">삭제</button>
+        <button class="delete-btn" @click.stop="deleteSolution(sol.solutionId)">삭제</button>
       </div>
     </div>
     <p v-else class="no-solutions">등록된 풀이가 없습니다.</p>
+
+    <!-- 풀이 상세 -->
+    <div v-if="isLoadingSolution" class="solution-detail-status">불러오는 중...</div>
+    <p v-else-if="solutionDetailError" class="error">{{ solutionDetailError }}</p>
+    <div v-else-if="selectedSolution" class="solution-detail">
+      <div class="solution-detail-header">
+        <strong>
+          Main_{{ selectedItem.problem.number }}_{{ username }}_{{ selectedSolution.algorithm }}_{{ selectedSolution.type === 'FIRST' ? '첫시도' : selectedSolution.type === 'RECAP' ? '복습' : '최적화' }}.{{ selectedSolution.language === 'java' ? 'java' : selectedSolution.language === 'python' ? 'py' : 'cpp' }}
+        </strong>
+      </div>
+      <pre class="solution-code"><code>{{ selectedSolution.code }}</code></pre>
+    </div>
   </div>
 </template>
 
@@ -330,6 +393,11 @@ async function deleteSolution(id) {
   padding: 8px 12px;
   background: #f8f9fa;
   border-radius: 6px;
+  cursor: pointer;
+}
+
+.solution-item.active {
+  background: #d0e3ff;
 }
 
 .solution-info {
@@ -350,5 +418,36 @@ async function deleteSolution(id) {
 .no-solutions {
   color: #999;
   font-size: 14px;
+}
+
+.solution-detail-status {
+  margin-top: 12px;
+  color: #666;
+  font-size: 13px;
+}
+
+.solution-detail {
+  margin-top: 12px;
+  border: 1px solid #eee;
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.solution-detail-header {
+  padding: 8px 12px;
+  background: #f8f9fa;
+  color: #333;
+  font-size: 14px;
+}
+
+.solution-code {
+  margin: 0;
+  padding: 12px;
+  max-height: 360px;
+  overflow: auto;
+  background: #1f2933;
+  color: #f8f9fa;
+  font-size: 13px;
+  white-space: pre;
 }
 </style>

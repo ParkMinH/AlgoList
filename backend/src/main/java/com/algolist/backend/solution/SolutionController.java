@@ -24,13 +24,24 @@ public class SolutionController {
 	private final SolutionService solutionService;
 
 	@GetMapping("/{userProblemId}")
-	// userProblemId를 통해 Solution 목록을 가져오기(userId로 한번 검증)
+	// userProblemId를 통해 Solution 목록을 가져오기(userId로 검증)
 	public ResponseEntity<?> selectSolutions(@AuthenticationPrincipal CustomUserDetails userDetails,
 			@PathVariable Long userProblemId) {
 		Long userId = userDetails.getUser().getUserId();
 		List<SolutionDto> solutions = solutionService.selectSolutions(userId, userProblemId);
 
 		return (solutions != null) ? ResponseEntity.status(HttpStatus.OK).body(solutions)
+				: ResponseEntity.status(HttpStatus.NOT_FOUND).build();
+	}
+
+	@GetMapping("/detail/{solutionId}")
+	// solutionId를 통해 Solution 상세 정보 가져오기(userId로 검증)
+	public ResponseEntity<?> selectSolution(@AuthenticationPrincipal CustomUserDetails userDetails,
+			@PathVariable Long solutionId) {
+		Long userId = userDetails.getUser().getUserId();
+		SolutionDto solution = solutionService.selectSolution(userId, solutionId);
+
+		return (solution != null) ? ResponseEntity.status(HttpStatus.OK).body(solution)
 				: ResponseEntity.status(HttpStatus.NOT_FOUND).build();
 	}
 
