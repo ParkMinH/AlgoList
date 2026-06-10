@@ -12,5 +12,6 @@ public class SolutionDto {
 	private String algorithm;
 	private String type;
 	private String language;
+	private String fileName;
 	private String code;
 }

@@ -1,6 +1,8 @@
 package com.algolist.backend.solution;
 
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -11,6 +13,11 @@ import lombok.RequiredArgsConstructor;
 @Service
 @RequiredArgsConstructor
 public class SolutionServiceImpl implements SolutionService {
+
+	private static final Map<String, List<String>> ALLOWED_FILE_EXTENSIONS = Map.of(
+			"java", List.of("java", "txt"),
+			"python", List.of("py", "txt"),
+			"cpp", List.of("cpp", "cc", "cxx", "txt"));
 
 	private final SolutionDao solutionDao;
 
@@ -45,7 +52,7 @@ public class SolutionServiceImpl implements SolutionService {
 	private void validateSolution(SolutionDto solution) {
 		if (solution == null || solution.getUserProblemId() == null || !StringUtils.hasText(solution.getAlgorithm())
 				|| !StringUtils.hasText(solution.getType()) || !StringUtils.hasText(solution.getLanguage())
-				|| !StringUtils.hasText(solution.getCode())) {
+				|| !StringUtils.hasText(solution.getFileName()) || !StringUtils.hasText(solution.getCode())) {
 			// 하나라도 값이 없다면 예외 반환
 			throw new IllegalArgumentException("풀이 정보를 모두 입력해주세요.");
 		}
@@ -53,6 +60,23 @@ public class SolutionServiceImpl implements SolutionService {
 		// 앞, 뒤에 있는 공백은 제거
 		solution.setAlgorithm(solution.getAlgorithm().trim());
 		solution.setType(solution.getType().trim());
-		solution.setLanguage(solution.getLanguage().trim());
+		// 터키어와 같은 특정 로케일에서 소문자 변환 시 에러 방지용(Locale.ROOT)
+		solution.setLanguage(solution.getLanguage().trim().toLowerCase(Locale.ROOT));
+		solution.setFileName(solution.getFileName().trim());
+
+		validateFileExtension(solution);
+	}
+
+	// 파일 확장자명을 확인해서 잘못된 파일이 들어오지 않도록 제한
+	private void validateFileExtension(SolutionDto solution) {
+		List<String> allowedExtensions = ALLOWED_FILE_EXTENSIONS.get(solution.getLanguage());
+		if (allowedExtensions == null) {
+			throw new IllegalArgumentException("지원하지 않는 언어입니다.");
+		}
+
+		String extension = StringUtils.getFilenameExtension(solution.getFileName());
+		if (extension == null || !allowedExtensions.contains(extension.toLowerCase(Locale.ROOT))) {
+			throw new IllegalArgumentException("선택한 언어와 맞는 소스 코드 파일만 업로드할 수 있습니다.");
+		}
 	}
 }

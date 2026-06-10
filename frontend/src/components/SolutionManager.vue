@@ -1,5 +1,5 @@
 <script setup>
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 
 const props = defineProps({
   selectedItem: Object,
@@ -14,12 +14,73 @@ const showUploadForm = ref(false)
 const algorithm = ref('')
 const type = ref('FIRST')
 const language = ref('java')
+const selectedFile = ref(null)
+const fileError = ref('')
+const errorMessage = ref('')
+const isUploading = ref(false)
+const fileInput = ref(null)
+
+const allowedFileExtensions = {
+  java: ['java', 'txt'],
+  python: ['py', 'txt'],
+  cpp: ['cpp', 'cc', 'cxx', 'txt']
+}
+
+const fileAccept = computed(() => {
+  return allowedFileExtensions[language.value]
+    .map(extension => `.${extension}`)
+    .join(',')
+})
+
+function isAllowedFile(file) {
+  const extension = file.name.split('.').pop()?.toLowerCase()
+
+  return allowedFileExtensions[language.value].includes(extension)
+}
+
+function getAllowedExtensionsText() {
+  return allowedFileExtensions[language.value]
+    .map(extension => `.${extension}`)
+    .join(', ')
+}
+
+function validateFile(file) {
+  if (!file) {
+    fileError.value = '파일을 선택해주세요.'
+    return false
+  }
+
+  if (!isAllowedFile(file)) {
+    fileError.value = `선택한 언어에서는 ${getAllowedExtensionsText()} 파일만 업로드할 수 있습니다.`
+    return false
+  }
+
+  fileError.value = ''
+  return true
+}
+
+function resetFileSelection() {
+  selectedFile.value = null
+  fileError.value = ''
+  if (fileInput.value) {
+    fileInput.value.value = ''
+  }
+}
 
 async function fetchSolutions(userProblemId) {
   const response = await fetch(`/api/solutions/${userProblemId}`, {
     credentials: 'include' // 세션 쿠키
   })
   solutions.value = await response.json()
+}
+
+async function readErrorMessage(response, fallbackMessage) {
+  try {
+    const data = await response.json()
+    return data.message || fallbackMessage
+  } catch {
+    return fallbackMessage
+  }
 }
 
 // 문제가 바뀔 때마다 풀이 목록 다시 가져오기
@@ -35,10 +96,40 @@ watch(() => props.selectedItem, async (newItem) => {
   }
 })
 
-// 파일 업로드
-async function uploadFile(event) {
+function handleFileChange(event) {
+  errorMessage.value = ''
   const file = event.target.files[0]
-  if (!file) return
+
+  if (validateFile(file)) {
+    selectedFile.value = file
+    return
+  }
+
+  selectedFile.value = null
+  event.target.value = ''
+}
+
+watch(language, () => {
+  resetFileSelection()
+})
+
+function toggleUploadForm() {
+  showUploadForm.value = !showUploadForm.value
+  errorMessage.value = ''
+  resetFileSelection()
+}
+
+// 파일 업로드
+async function uploadFile() {
+  errorMessage.value = ''
+
+  if (!algorithm.value.trim()) {
+    errorMessage.value = '풀이 정보를 모두 입력해주세요.'
+    return
+  }
+
+  const file = selectedFile.value
+  if (!validateFile(file)) return
 
   const code = await file.text()
 
@@ -46,26 +137,34 @@ async function uploadFile(event) {
     algorithm: algorithm.value,
     type: type.value,
     language: language.value,
+    fileName: file.name,
     code: code,
     userProblemId: props.selectedItem.userProblemId
   }
 
   try {
+    isUploading.value = true
     const response = await fetch('/api/solutions', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(solution),
       credentials: 'include' // 세션 쿠키
     })
-    if (!response.ok) throw new Error('업로드 실패')
+    if (!response.ok) {
+      errorMessage.value = await readErrorMessage(response, '업로드에 실패했습니다.')
+      return
+    }
 
     await fetchSolutions(props.selectedItem.userProblemId)
     showUploadForm.value = false
     algorithm.value = ''
     type.value = 'FIRST'
-    event.target.value = ''
+    resetFileSelection()
   } catch (error) {
     console.error('업로드 실패:', error)
+    errorMessage.value = '서버에 연결할 수 없습니다.'
+  } finally {
+    isUploading.value = false
   }
 }
 
@@ -87,7 +186,7 @@ async function deleteSolution(id) {
   <div class="solution-manager" v-if="selectedItem">
     <div class="solution-header">
       <h3>풀이 관리</h3>
-      <button @click="showUploadForm = !showUploadForm">+ 업로드</button>
+      <button @click="toggleUploadForm">+ 업로드</button>
     </div>
 
     <!-- 업로드 폼 -->
@@ -114,8 +213,13 @@ async function deleteSolution(id) {
       </div>
       <div class="form-row">
         <label>파일 선택</label>
-        <input type="file" @change="uploadFile" />
+        <input ref="fileInput" type="file" :accept="fileAccept" @change="handleFileChange" />
+        <p v-if="fileError" class="file-error">{{ fileError }}</p>
       </div>
+      <p v-if="errorMessage" class="error">{{ errorMessage }}</p>
+      <button type="button" class="upload-btn" :disabled="isUploading" @click="uploadFile">
+        {{ isUploading ? '업로드 중...' : '업로드' }}
+      </button>
     </div>
 
     <!-- 풀이 목록 -->
@@ -183,6 +287,34 @@ async function deleteSolution(id) {
   border: 1px solid #ddd;
   border-radius: 4px;
   font-size: 14px;
+}
+
+.file-error {
+  margin: 4px 0 0;
+  color: #e74c3c;
+  font-size: 12px;
+}
+
+.error {
+  color: #e74c3c;
+  font-size: 13px;
+  margin: 0 0 12px;
+}
+
+.upload-btn {
+  width: 100%;
+  padding: 6px 8px;
+  background: #4a90d9;
+  color: white;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 14px;
+}
+
+.upload-btn:disabled {
+  background: #b7c7d9;
+  cursor: not-allowed;
 }
 
 .solution-list {
