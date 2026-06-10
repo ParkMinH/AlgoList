@@ -34,17 +34,6 @@ public class SolutionController {
 				: ResponseEntity.status(HttpStatus.NOT_FOUND).build();
 	}
 
-	@GetMapping("/detail/{solutionId}")
-	// solutionId를 통해 Solution 상세 정보 가져오기(userId로 검증)
-	public ResponseEntity<?> selectSolution(@AuthenticationPrincipal CustomUserDetails userDetails,
-			@PathVariable Long solutionId) {
-		Long userId = userDetails.getUser().getUserId();
-		SolutionDto solution = solutionService.selectSolution(userId, solutionId);
-
-		return (solution != null) ? ResponseEntity.status(HttpStatus.OK).body(solution)
-				: ResponseEntity.status(HttpStatus.NOT_FOUND).build();
-	}
-
 	@PostMapping
 	// Solution 추가하기
 	public ResponseEntity<?> insertSolution(@AuthenticationPrincipal CustomUserDetails userDetails,

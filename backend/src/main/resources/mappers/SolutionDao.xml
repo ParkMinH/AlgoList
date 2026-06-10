@@ -11,25 +11,15 @@
 		<result column="user_problem_id" property="userProblemId"/>
 	</resultMap>
 
-	<!-- 현재 선택된 문제의 모든 풀이들 반환(code 미포함) -->
+	<!-- 현재 선택된 문제의 모든 풀이들 반환 -->
 	<select id="selectSolutions" resultMap="solutionMap">
-		SELECT s.solution_id, s.algorithm, s.`type`, s.language, s.user_problem_id
+		SELECT s.solution_id, s.algorithm, s.`type`, s.language, s.code, s.user_problem_id
 		FROM solutions s
 		JOIN user_problems up
 		USING (user_problem_id)
 		WHERE up.user_id = #{userId}
 		  AND s.user_problem_id = #{userProblemId}
 		ORDER BY s.solution_id DESC
-	</select>
-
-	<!-- 선택한 풀이 하나만 반환(code 포함) -->
-	<select id="selectSolution" resultMap="solutionMap">
-		SELECT s.solution_id, s.algorithm, s.`type`, s.language, s.code, s.user_problem_id
-		FROM solutions s
-		JOIN user_problems up
-		USING (user_problem_id)
-		WHERE up.user_id = #{userId}
-		  AND s.solution_id = #{solutionId}
 	</select>
 
 	<!-- UserProblemId가 현재 로그인한 유저의 UserProblem인지 확인(소유권 확인용) -->
