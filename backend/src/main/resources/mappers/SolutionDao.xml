@@ -35,4 +35,14 @@
 		INSERT INTO solutions (algorithm, `type`, language, code, user_problem_id)
 		VALUES (#{algorithm}, #{type}, #{language}, #{code}, #{userProblemId})
 	</insert>
+
+	<!-- 문제 풀이 삭제 -->
+	<delete id="deleteSolution">
+		DELETE s
+		FROM solutions s
+		JOIN user_problems up
+		USING (user_problem_id)
+		WHERE up.user_id = #{userId}
+		  AND s.solution_id = #{solutionId}
+	</delete>
 </mapper>

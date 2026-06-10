@@ -40,7 +40,27 @@ public class SolutionServiceImpl implements SolutionService {
 
 		int result = solutionDao.insertSolution(solution);
 
-		return result == 1;
+		if (result != 1) {
+			return false;
+		} else {
+			return true;
+		}
+	}
+
+	@Override
+	// Solution 삭제하기
+	public boolean deleteSolution(Long userId, Long solutionId) {
+		if (userId == null || solutionId == null) {
+			return false;
+		}
+
+		int result = solutionDao.deleteSolution(userId, solutionId);
+
+		if (result != 1) {
+			return false;
+		} else {
+			return true;
+		}
 	}
 
 	// 현재 로그인한 유저의 userProblemId가 맞는지 검증(다른 유저의 userProblemId를 가지고 요청을 보낼 수 있기 때문)
@@ -73,7 +93,7 @@ public class SolutionServiceImpl implements SolutionService {
 		if (allowedExtensions == null) {
 			throw new IllegalArgumentException("지원하지 않는 언어입니다.");
 		}
-
+		// 확장자명만 추출해서 allowedExtensions에 확장자명이 포함되는지 확인
 		String extension = StringUtils.getFilenameExtension(solution.getFileName());
 		if (extension == null || !allowedExtensions.contains(extension.toLowerCase(Locale.ROOT))) {
 			throw new IllegalArgumentException("선택한 언어와 맞는 소스 코드 파일만 업로드할 수 있습니다.");

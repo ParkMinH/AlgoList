@@ -222,10 +222,12 @@ async function uploadFile() {
 // 풀이 삭제
 async function deleteSolution(id) {
   try {
-    await fetch(`/api/solutions/${id}`, {
+    const response = await fetch(`/api/solutions/${id}`, {
       method: 'DELETE',
       credentials: 'include' // 세션 쿠키
     })
+    if (!response.ok) throw new Error('삭제 실패')
+
     solutions.value = solutions.value.filter(s => s.solutionId !== id)
     const nextOpenedSolutionIds = new Set(openedSolutionIds.value)
     nextOpenedSolutionIds.delete(id)

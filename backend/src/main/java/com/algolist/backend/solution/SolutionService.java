@@ -8,4 +8,7 @@ public interface SolutionService {
 
 	// Solution 추가하기
 	public boolean insertSolution(Long userId, SolutionDto solution);
+
+	// Solution 삭제하기
+	public boolean deleteSolution(Long userId, Long solutionId);
 }

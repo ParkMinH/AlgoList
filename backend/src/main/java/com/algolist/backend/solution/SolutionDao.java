@@ -16,4 +16,7 @@ public interface SolutionDao {
 
 	// Solution 추가
 	int insertSolution(SolutionDto solution);
+
+	// Solution 삭제
+	int deleteSolution(@Param("userId") Long userId, @Param("solutionId") Long solutionId);
 }
