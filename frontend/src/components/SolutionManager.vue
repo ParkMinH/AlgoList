@@ -19,7 +19,7 @@ const language = ref('java')
 watch(() => props.selectedItem, async (newItem) => {
   if (newItem) {
     try {
-      const response = await fetch(`/api/solutions/${newItem.id}`, {
+      const response = await fetch(`/api/solutions/${newItem.userProblemId}`, {
         credentials: 'include' // 세션 쿠키
       })
       solutions.value = await response.json()
@@ -43,7 +43,7 @@ async function uploadFile(event) {
     type: type.value,
     language: language.value,
     code: code,
-    problemId: props.selectedItem.id
+    userProblemId: props.selectedItem.userProblemId
   }
 
   try {
@@ -117,7 +117,7 @@ async function deleteSolution(id) {
     <div v-if="solutions.length > 0" class="solution-list">
       <div v-for="sol in solutions" :key="sol.id" class="solution-item">
         <span class="solution-info">
-          Main_{{ sol.problemNumber }}_{{ username }}_{{ sol.algorithm }}_{{ sol.type === 'FIRST' ? '첫시도' : sol.type === 'RECAP' ? '복습' : '최적화' }}.{{ sol.language === 'java' ? 'java' : sol.language === 'python' ? 'py' : 'cpp' }}
+          Main_{{ selectedItem.problem.number }}_{{ username }}_{{ sol.algorithm }}_{{ sol.type === 'FIRST' ? '첫시도' : sol.type === 'RECAP' ? '복습' : '최적화' }}.{{ sol.language === 'java' ? 'java' : sol.language === 'python' ? 'py' : 'cpp' }}
         </span>
         <button class="delete-btn" @click="deleteSolution(sol.id)">삭제</button>
       </div>
