@@ -8,11 +8,12 @@ import org.apache.ibatis.annotations.Param;
 @Mapper
 public interface SolutionDao {
 
+	// userId, problemId 둘 다 일치하는 Solution들 가져오기
 	List<SolutionDto> selectSolutions(@Param("userId") Long userId, @Param("userProblemId") Long userProblemId);
 
-	SolutionDto selectSolution(@Param("userId") Long userId, @Param("solutionId") Long solutionId);
-
+	// UserProblemId가 현재 로그인한 유저의 UserProblem인지 확인(소유권 확인용)
 	int countUserProblem(@Param("userId") Long userId, @Param("userProblemId") Long userProblemId);
 
+	// Solution 추가
 	int insertSolution(SolutionDto solution);
 }

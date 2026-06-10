@@ -15,14 +15,18 @@ const algorithm = ref('')
 const type = ref('FIRST')
 const language = ref('java')
 
+async function fetchSolutions(userProblemId) {
+  const response = await fetch(`/api/solutions/${userProblemId}`, {
+    credentials: 'include' // 세션 쿠키
+  })
+  solutions.value = await response.json()
+}
+
 // 문제가 바뀔 때마다 풀이 목록 다시 가져오기
 watch(() => props.selectedItem, async (newItem) => {
   if (newItem) {
     try {
-      const response = await fetch(`/api/solutions/${newItem.userProblemId}`, {
-        credentials: 'include' // 세션 쿠키
-      })
-      solutions.value = await response.json()
+      await fetchSolutions(newItem.userProblemId)
     } catch (error) {
       console.error('풀이 목록 조회 실패:', error)
     }
@@ -53,8 +57,9 @@ async function uploadFile(event) {
       body: JSON.stringify(solution),
       credentials: 'include' // 세션 쿠키
     })
-    const saved = await response.json()
-    solutions.value.push(saved)
+    if (!response.ok) throw new Error('업로드 실패')
+
+    await fetchSolutions(props.selectedItem.userProblemId)
     showUploadForm.value = false
     algorithm.value = ''
     type.value = 'FIRST'
@@ -71,7 +76,7 @@ async function deleteSolution(id) {
       method: 'DELETE',
       credentials: 'include' // 세션 쿠키
     })
-    solutions.value = solutions.value.filter(s => s.id !== id)
+    solutions.value = solutions.value.filter(s => s.solutionId !== id)
   } catch (error) {
     console.error('삭제 실패:', error)
   }
@@ -115,11 +120,11 @@ async function deleteSolution(id) {
 
     <!-- 풀이 목록 -->
     <div v-if="solutions.length > 0" class="solution-list">
-      <div v-for="sol in solutions" :key="sol.id" class="solution-item">
+      <div v-for="sol in solutions" :key="sol.solutionId" class="solution-item">
         <span class="solution-info">
           Main_{{ selectedItem.problem.number }}_{{ username }}_{{ sol.algorithm }}_{{ sol.type === 'FIRST' ? '첫시도' : sol.type === 'RECAP' ? '복습' : '최적화' }}.{{ sol.language === 'java' ? 'java' : sol.language === 'python' ? 'py' : 'cpp' }}
         </span>
-        <button class="delete-btn" @click="deleteSolution(sol.id)">삭제</button>
+        <button class="delete-btn" @click="deleteSolution(sol.solutionId)">삭제</button>
       </div>
     </div>
     <p v-else class="no-solutions">등록된 풀이가 없습니다.</p>

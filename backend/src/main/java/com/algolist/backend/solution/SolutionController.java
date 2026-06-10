@@ -24,6 +24,7 @@ public class SolutionController {
 	private final SolutionService solutionService;
 
 	@GetMapping("/{userProblemId}")
+	// userProblemId를 통해 Solution 목록을 가져오기(userId로 한번 검증)
 	public ResponseEntity<?> selectSolutions(@AuthenticationPrincipal CustomUserDetails userDetails,
 			@PathVariable Long userProblemId) {
 		Long userId = userDetails.getUser().getUserId();
@@ -34,12 +35,13 @@ public class SolutionController {
 	}
 
 	@PostMapping
+	// Solution 추가하기
 	public ResponseEntity<?> insertSolution(@AuthenticationPrincipal CustomUserDetails userDetails,
 			@RequestBody SolutionDto solution) {
 		Long userId = userDetails.getUser().getUserId();
-		SolutionDto saved = solutionService.insertSolution(userId, solution);
+		boolean success = solutionService.insertSolution(userId, solution);
 
-		return (saved != null) ? ResponseEntity.status(HttpStatus.CREATED).body(saved)
+		return (success) ? ResponseEntity.status(HttpStatus.CREATED).build()
 				: ResponseEntity.status(HttpStatus.NOT_FOUND).build();
 	}
 }

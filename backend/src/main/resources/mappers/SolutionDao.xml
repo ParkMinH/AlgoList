@@ -27,13 +27,6 @@
 		ORDER BY s.solution_id DESC
 	</select>
 
-	<!-- 풀이 하나만 선택 -->
-	<select id="selectSolution" resultMap="solutionMap">
-		<include refid="solutionJoin"/>
-		WHERE up.user_id = #{userId}
-		  AND s.solution_id = #{solutionId}
-	</select>
-
 	<!-- UserProblemId가 현재 로그인한 유저의 UserProblem인지 확인(소유권 확인용) -->
 	<select id="countUserProblem" resultType="int">
 		SELECT COUNT(*)
@@ -43,7 +36,7 @@
 	</select>
 
 	<!-- 문제 풀이 추가 -->
-	<insert id="insertSolution" useGeneratedKeys="true" keyProperty="id">
+	<insert id="insertSolution">
 		INSERT INTO solutions (algorithm, `type`, language, code, user_problem_id)
 		VALUES (#{algorithm}, #{type}, #{language}, #{code}, #{userProblemId})
 	</insert>

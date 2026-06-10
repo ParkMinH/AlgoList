@@ -1,0 +1,58 @@
+package com.algolist.backend.solution;
+
+import java.util.List;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
+
+import lombok.RequiredArgsConstructor;
+
+@Service
+@RequiredArgsConstructor
+public class SolutionServiceImpl implements SolutionService {
+
+	private final SolutionDao solutionDao;
+
+	@Override
+	// 모든 Solution 목록 가져오기
+	public List<SolutionDto> selectSolutions(Long userId, Long userProblemId) {
+
+		return solutionDao.selectSolutions(userId, userProblemId);
+	}
+
+	@Override
+	@Transactional
+	// Solution 추가하기
+	public boolean insertSolution(Long userId, SolutionDto solution) {
+		validateSolution(solution);
+
+		if (!existsUserProblem(userId, solution.getUserProblemId())) {
+			return false;
+		}
+
+		int result = solutionDao.insertSolution(solution);
+
+		return result == 1;
+	}
+
+	// 현재 로그인한 유저의 userProblemId가 맞는지 검증(다른 유저의 userProblemId를 가지고 요청을 보낼 수 있기 때문)
+	private boolean existsUserProblem(Long userId, Long userProblemId) {
+		return userId != null && userProblemId != null && solutionDao.countUserProblem(userId, userProblemId) == 1;
+	}
+
+	// sql에서 컬럼들 모두 NOT NULL로 선언되어 있으므로 값들이 모두 존재하는지 확인
+	private void validateSolution(SolutionDto solution) {
+		if (solution == null || solution.getUserProblemId() == null || !StringUtils.hasText(solution.getAlgorithm())
+				|| !StringUtils.hasText(solution.getType()) || !StringUtils.hasText(solution.getLanguage())
+				|| !StringUtils.hasText(solution.getCode())) {
+			// 하나라도 값이 없다면 예외 반환
+			throw new IllegalArgumentException("풀이 정보를 모두 입력해주세요.");
+		}
+
+		// 앞, 뒤에 있는 공백은 제거
+		solution.setAlgorithm(solution.getAlgorithm().trim());
+		solution.setType(solution.getType().trim());
+		solution.setLanguage(solution.getLanguage().trim());
+	}
+}
