@@ -16,8 +16,12 @@ const props = defineProps({
 
 // 풀이 목록
 const solutions = ref([])
-const openedSolutionIds = ref(new Set())
+const selectedSolutionId = ref(null)
+const selectedSolution = ref(null)
+const isLoadingSolution = ref(false)
+const solutionDetailError = ref('')
 const codeBlocks = ref([])
+const loadingSolutionId = ref(null)
 
 // 업로드 폼 데이터
 const showUploadForm = ref(false)
@@ -52,7 +56,7 @@ function getPrismLanguage(language) {
 }
 
 function getSolutionLanguageClass(solution) {
-  return `language-${getPrismLanguage(solution.language)}`
+  return `language-${getPrismLanguage(solution?.language)}`
 }
 
 function isAllowedFile(file) {
@@ -99,22 +103,72 @@ async function fetchSolutions(userProblemId) {
   solutions.value = await response.json()
 }
 
-async function toggleSolutionDetail(solutionId) {
-  const nextOpenedSolutionIds = new Set(openedSolutionIds.value)
-
-  if (nextOpenedSolutionIds.has(solutionId)) {
-    nextOpenedSolutionIds.delete(solutionId)
-  } else {
-    nextOpenedSolutionIds.add(solutionId)
-  }
-
-  openedSolutionIds.value = nextOpenedSolutionIds
-  await nextTick()
-  requestAnimationFrame(highlightOpenedSolutions)
+function resetSolutionDetail() {
+  selectedSolutionId.value = null
+  selectedSolution.value = null
+  solutionDetailError.value = ''
+  isLoadingSolution.value = false
+  loadingSolutionId.value = null
 }
 
-function isSolutionOpened(solutionId) {
-  return openedSolutionIds.value.has(solutionId)
+async function fetchSolutionDetail(solutionId) {
+  solutionDetailError.value = ''
+  loadingSolutionId.value = solutionId
+
+  if (!selectedSolution.value) {
+    selectedSolutionId.value = solutionId
+  }
+
+  try {
+    isLoadingSolution.value = true
+    const response = await fetch(`/api/solutions/detail/${solutionId}`, {
+      credentials: 'include' // 세션 쿠키
+    })
+
+    if (!response.ok) {
+      if (selectedSolutionId.value === solutionId) {
+        solutionDetailError.value = '풀이 상세 정보를 불러올 수 없습니다.'
+      }
+      return
+    }
+
+    const solution = await response.json()
+    if (loadingSolutionId.value !== solutionId) {
+      return
+    }
+
+    selectedSolutionId.value = solutionId
+    selectedSolution.value = solution
+    await nextTick()
+    requestAnimationFrame(highlightOpenedSolutions)
+  } catch (error) {
+    console.error('풀이 상세 조회 실패:', error)
+    if (selectedSolutionId.value === solutionId) {
+      solutionDetailError.value = '서버에 연결할 수 없습니다.'
+    }
+  } finally {
+    if (loadingSolutionId.value === solutionId) {
+      loadingSolutionId.value = null
+      isLoadingSolution.value = false
+    }
+  }
+}
+
+async function toggleSolutionDetail(solutionId) {
+  if (selectedSolutionId.value === solutionId) {
+    resetSolutionDetail()
+    return
+  }
+
+  await fetchSolutionDetail(solutionId)
+}
+
+function isSolutionSelected(solutionId) {
+  return selectedSolutionId.value === solutionId
+}
+
+function isSelectedSolutionLoaded(solutionId) {
+  return selectedSolution.value?.solutionId === solutionId
 }
 
 function highlightOpenedSolutions() {
@@ -140,13 +194,13 @@ watch(() => props.selectedItem, async (newItem) => {
   if (newItem?.userProblemId) {
     try {
       await fetchSolutions(newItem.userProblemId)
-      openedSolutionIds.value = new Set()
+      resetSolutionDetail()
     } catch (error) {
       console.error('풀이 목록 조회 실패:', error)
     }
   } else {
     solutions.value = []
-    openedSolutionIds.value = new Set()
+    resetSolutionDetail()
   }
 }, { immediate: true })
 
@@ -236,7 +290,7 @@ async function uploadFile() {
     }
 
     await fetchSolutions(props.selectedItem.userProblemId)
-    openedSolutionIds.value = new Set()
+    resetSolutionDetail()
     showUploadForm.value = false
     algorithm.value = ''
     type.value = 'FIRST'
@@ -259,9 +313,9 @@ async function deleteSolution(id) {
     if (!response.ok) throw new Error('삭제 실패')
 
     solutions.value = solutions.value.filter(s => s.solutionId !== id)
-    const nextOpenedSolutionIds = new Set(openedSolutionIds.value)
-    nextOpenedSolutionIds.delete(id)
-    openedSolutionIds.value = nextOpenedSolutionIds
+    if (selectedSolutionId.value === id) {
+      resetSolutionDetail()
+    }
   } catch (error) {
     console.error('삭제 실패:', error)
   }
@@ -327,7 +381,7 @@ async function deleteSolution(id) {
     <div v-if="solutions.length > 0" class="solution-list">
       <template v-for="sol in solutions" :key="sol.solutionId">
         <div
-          :class="['solution-item', { active: isSolutionOpened(sol.solutionId) }]"
+          :class="['solution-item', { active: isSolutionSelected(sol.solutionId) }]"
           @click="toggleSolutionDetail(sol.solutionId)"
         >
           <span class="solution-info">
@@ -337,8 +391,12 @@ async function deleteSolution(id) {
         </div>
 
         <!-- 풀이 상세 -->
-        <div v-if="isSolutionOpened(sol.solutionId)" class="solution-detail">
-          <pre class="solution-code line-numbers" :class="getSolutionLanguageClass(sol)"><code ref="codeBlocks" :class="getSolutionLanguageClass(sol)">{{ sol.code }}</code></pre>
+        <div v-if="isLoadingSolution && loadingSolutionId === sol.solutionId && !selectedSolution" class="solution-detail-status">
+          불러오는 중...
+        </div>
+        <p v-else-if="solutionDetailError && selectedSolutionId === sol.solutionId" class="error">{{ solutionDetailError }}</p>
+        <div v-else-if="isSelectedSolutionLoaded(sol.solutionId)" class="solution-detail">
+          <pre class="solution-code line-numbers" :class="getSolutionLanguageClass(selectedSolution)"><code ref="codeBlocks" :class="getSolutionLanguageClass(selectedSolution)">{{ selectedSolution.code }}</code></pre>
         </div>
       </template>
     </div>
@@ -516,6 +574,14 @@ async function deleteSolution(id) {
 .no-solutions {
   color: #999;
   font-size: 14px;
+}
+
+.solution-detail-status {
+  padding: 8px 12px;
+  border: 1px solid #eee;
+  border-top: none;
+  color: #666;
+  font-size: 13px;
 }
 
 .solution-detail {

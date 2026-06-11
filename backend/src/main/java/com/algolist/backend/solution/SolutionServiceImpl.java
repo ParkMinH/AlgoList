@@ -29,6 +29,16 @@ public class SolutionServiceImpl implements SolutionService {
 	}
 
 	@Override
+	// Solution 상세 정보 가져오기
+	public SolutionDto selectSolution(Long userId, Long solutionId) {
+		if (userId == null || solutionId == null) {
+			return null;
+		}
+
+		return solutionDao.selectSolution(userId, solutionId);
+	}
+
+	@Override
 	@Transactional
 	// Solution 추가하기
 	public boolean insertSolution(Long userId, SolutionDto solution) {

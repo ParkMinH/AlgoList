@@ -38,6 +38,20 @@ public class SolutionController {
 		}
 	}
 
+	@GetMapping("/detail/{solutionId}")
+	// solutionId를 통해 Solution 상세 정보 가져오기(userId로 검증)
+	public ResponseEntity<?> selectSolution(@AuthenticationPrincipal CustomUserDetails userDetails,
+			@PathVariable Long solutionId) {
+		Long userId = userDetails.getUser().getUserId();
+		SolutionDto solution = solutionService.selectSolution(userId, solutionId);
+
+		if (solution != null) {
+			return ResponseEntity.status(HttpStatus.OK).body(solution);
+		} else {
+			return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
+		}
+	}
+
 	@PostMapping
 	// Solution 추가하기
 	public ResponseEntity<?> insertSolution(@AuthenticationPrincipal CustomUserDetails userDetails,
