@@ -15,6 +15,7 @@ const props = defineProps({
 })
 
 const maxSolutionsPerProblem = 20
+const maxAlgorithmLength = 50
 const maxCodeBytes = 60 * 1024
 
 // 풀이 목록
@@ -95,6 +96,10 @@ function validateFile(file) {
 
 function getCodeByteLength(code) {
   return new TextEncoder().encode(code).length
+}
+
+function getCharacterLength(value) {
+  return Array.from(value).length
 }
 
 function resetFileSelection() {
@@ -283,6 +288,11 @@ async function uploadFile() {
     return
   }
 
+  if (getCharacterLength(algorithm.value.trim()) > maxAlgorithmLength) {
+    errorMessage.value = `주요 알고리즘은 최대 ${maxAlgorithmLength}자까지 입력할 수 있습니다.`
+    return
+  }
+
   const file = selectedFile.value
   if (!validateFile(file)) return
 
@@ -362,7 +372,7 @@ async function deleteSolution(id) {
     <div v-if="showUploadForm" class="upload-form">
       <div class="form-row">
         <label>주요 알고리즘</label>
-        <input v-model="algorithm" placeholder="예: BFS, DFS, DP..." />
+        <input v-model="algorithm" :maxlength="maxAlgorithmLength" placeholder="예: BFS, DFS, DP..." />
       </div>
       <div class="form-row">
         <label>풀이 유형</label>

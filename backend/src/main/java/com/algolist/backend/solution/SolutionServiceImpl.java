@@ -4,6 +4,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -17,8 +18,12 @@ public class SolutionServiceImpl implements SolutionService {
 
 	// 문제별로 저장할 수 있는 최대 풀이의 수
 	private static final int MAX_SOLUTIONS_PER_USER_PROBLEM = 20;
+	// 작성하는 알고리즘의 최대 글자 수 (VARCHAR(50))
+	private static final int MAX_ALGORITHM_LENGTH = 50;
 	// 코드의 최대 크기(60KB, 데이터베이스 자료형인 TEXT는 64KB가 제한)
 	private static final int MAX_CODE_BYTES = 60 * 1024;
+	// 허용하는 풀이 유형의 종류(잘못된 요청 방지)
+	private static final Set<String> ALLOWED_TYPES = Set.of("FIRST", "RECAP", "OPT");
 
 	private static final Map<String, List<String>> ALLOWED_FILE_EXTENSIONS = Map.of(
 			"java", List.of("java", "txt"),
@@ -105,16 +110,34 @@ public class SolutionServiceImpl implements SolutionService {
 		solution.setLanguage(solution.getLanguage().trim().toLowerCase(Locale.ROOT));
 		solution.setFileName(solution.getFileName().trim());
 
+		validateTextLength(solution.getAlgorithm(), MAX_ALGORITHM_LENGTH, "주요 알고리즘");
+		validateType(solution.getType());
+		validateLanguage(solution.getLanguage());
 		validateFileExtension(solution);
 		validateCodeLength(solution);
+	}
+
+	private void validateTextLength(String value, int maxLength, String fieldName) {
+		if (value.codePointCount(0, value.length()) > maxLength) {
+			throw new IllegalArgumentException(fieldName + "은(는) 최대 " + maxLength + "자까지 입력할 수 있습니다.");
+		}
+	}
+
+	private void validateType(String type) {
+		if (!ALLOWED_TYPES.contains(type)) {
+			throw new IllegalArgumentException("지원하지 않는 풀이 유형입니다.");
+		}
+	}
+
+	private void validateLanguage(String language) {
+		if (!ALLOWED_FILE_EXTENSIONS.containsKey(language)) {
+			throw new IllegalArgumentException("지원하지 않는 언어입니다.");
+		}
 	}
 
 	// 파일 확장자명을 확인해서 잘못된 파일이 들어오지 않도록 제한
 	private void validateFileExtension(SolutionDto solution) {
 		List<String> allowedExtensions = ALLOWED_FILE_EXTENSIONS.get(solution.getLanguage());
-		if (allowedExtensions == null) {
-			throw new IllegalArgumentException("지원하지 않는 언어입니다.");
-		}
 		// 확장자명만 추출해서 allowedExtensions에 확장자명이 포함되는지 확인
 		String extension = StringUtils.getFilenameExtension(solution.getFileName());
 		if (extension == null || !allowedExtensions.contains(extension.toLowerCase(Locale.ROOT))) {
