@@ -14,6 +14,8 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class SolutionServiceImpl implements SolutionService {
 
+	private static final int MAX_SOLUTIONS_PER_USER_PROBLEM = 20;
+
 	private static final Map<String, List<String>> ALLOWED_FILE_EXTENSIONS = Map.of(
 			"java", List.of("java", "txt"),
 			"python", List.of("py", "txt"),
@@ -46,6 +48,11 @@ public class SolutionServiceImpl implements SolutionService {
 
 		if (!existsUserProblem(userId, solution.getUserProblemId())) {
 			return false;
+		}
+
+		// 현재 유저가 올린 풀이의 개수를 확인하고 20개 이상이면 제한(DoS 방지)
+		if (solutionDao.countSolutions(userId, solution.getUserProblemId()) >= MAX_SOLUTIONS_PER_USER_PROBLEM) {
+			throw new IllegalArgumentException("문제당 풀이 업로드는 최대 20개까지 가능합니다.");
 		}
 
 		int result = solutionDao.insertSolution(solution);

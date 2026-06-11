@@ -17,6 +17,9 @@ public interface SolutionDao {
 	// UserProblemId가 현재 로그인한 유저의 UserProblem인지 확인(소유권 확인용)
 	int countUserProblem(@Param("userId") Long userId, @Param("userProblemId") Long userProblemId);
 
+	// 현재 선택된 문제의 풀이 개수 확인
+	int countSolutions(@Param("userId") Long userId, @Param("userProblemId") Long userProblemId);
+
 	// Solution 추가
 	int insertSolution(SolutionDto solution);
 

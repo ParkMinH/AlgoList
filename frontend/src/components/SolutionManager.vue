@@ -14,6 +14,8 @@ const props = defineProps({
   username: String
 })
 
+const maxSolutionsPerProblem = 20
+
 // 풀이 목록
 const solutions = ref([])
 const selectedSolutionId = ref(null)
@@ -46,6 +48,10 @@ const fileAccept = computed(() => {
   return allowedFileExtensions[language.value]
     .map(extension => `.${extension}`)
     .join(',')
+})
+
+const isSolutionLimitReached = computed(() => {
+  return solutions.value.length >= maxSolutionsPerProblem
 })
 
 function getPrismLanguage(language) {
@@ -248,6 +254,11 @@ watch(language, () => {
 })
 
 function toggleUploadForm() {
+  if (isSolutionLimitReached.value && !showUploadForm.value) {
+    errorMessage.value = `문제당 풀이 업로드는 최대 ${maxSolutionsPerProblem}개까지 가능합니다.`
+    return
+  }
+
   showUploadForm.value = !showUploadForm.value
   errorMessage.value = ''
   resetFileSelection()
@@ -256,6 +267,11 @@ function toggleUploadForm() {
 // 파일 업로드
 async function uploadFile() {
   errorMessage.value = ''
+
+  if (isSolutionLimitReached.value) {
+    errorMessage.value = `문제당 풀이 업로드는 최대 ${maxSolutionsPerProblem}개까지 가능합니다.`
+    return
+  }
 
   if (!algorithm.value.trim()) {
     errorMessage.value = '풀이 정보를 모두 입력해주세요.'
@@ -325,9 +341,12 @@ async function deleteSolution(id) {
 <template>
   <div class="solution-manager" v-if="selectedItem">
     <div class="solution-header">
-      <h3>풀이 관리</h3>
-      <button @click="toggleUploadForm">+ 업로드</button>
+      <h3>풀이 관리 ({{ solutions.length }}/{{ maxSolutionsPerProblem }})</h3>
+      <button :disabled="isSolutionLimitReached" @click="toggleUploadForm">+ 업로드</button>
     </div>
+    <p v-if="isSolutionLimitReached" class="limit-notice">
+      문제당 풀이 업로드는 최대 {{ maxSolutionsPerProblem }}개까지 가능합니다.
+    </p>
 
     <!-- 업로드 폼 -->
     <div v-if="showUploadForm" class="upload-form">
@@ -429,6 +448,17 @@ async function deleteSolution(id) {
   border: none;
   border-radius: 4px;
   cursor: pointer;
+}
+
+.solution-header button:disabled {
+  background: #b7c7d9;
+  cursor: not-allowed;
+}
+
+.limit-notice {
+  margin: -4px 0 12px;
+  color: #666;
+  font-size: 13px;
 }
 
 .upload-form {

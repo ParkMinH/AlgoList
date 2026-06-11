@@ -40,6 +40,16 @@
 		  AND user_problem_id = #{userProblemId}
 	</select>
 
+	<!-- 현재 선택된 문제의 풀이 개수 확인(최대 개수 초과 방지) -->
+	<select id="countSolutions" resultType="int">
+		SELECT COUNT(*)
+		FROM solutions s
+		JOIN user_problems up
+		USING (user_problem_id)
+		WHERE up.user_id = #{userId}
+		  AND s.user_problem_id = #{userProblemId}
+	</select>
+
 	<!-- 문제 풀이 추가 -->
 	<insert id="insertSolution">
 		INSERT INTO solutions (algorithm, `type`, language, code, user_problem_id)
