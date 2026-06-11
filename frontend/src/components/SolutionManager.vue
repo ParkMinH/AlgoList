@@ -29,6 +29,8 @@ const fileError = ref('')
 const errorMessage = ref('')
 const isUploading = ref(false)
 const fileInput = ref(null)
+const isDragActive = ref(false)
+let dragDepth = 0
 
 const allowedFileExtensions = {
   java: ['java', 'txt'],
@@ -83,6 +85,8 @@ function validateFile(file) {
 function resetFileSelection() {
   selectedFile.value = null
   fileError.value = ''
+  isDragActive.value = false
+  dragDepth = 0
   if (fileInput.value) {
     fileInput.value.value = ''
   }
@@ -133,7 +137,7 @@ async function readErrorMessage(response, fallbackMessage) {
 
 // 문제가 바뀔 때마다 풀이 목록 다시 가져오기
 watch(() => props.selectedItem, async (newItem) => {
-  if (newItem) {
+  if (newItem?.userProblemId) {
     try {
       await fetchSolutions(newItem.userProblemId)
       openedSolutionIds.value = new Set()
@@ -144,19 +148,45 @@ watch(() => props.selectedItem, async (newItem) => {
     solutions.value = []
     openedSolutionIds.value = new Set()
   }
-})
+}, { immediate: true })
 
-function handleFileChange(event) {
-  errorMessage.value = ''
-  const file = event.target.files[0]
-
+function selectFile(file) {
   if (validateFile(file)) {
     selectedFile.value = file
-    return
+    return true
   }
 
   selectedFile.value = null
-  event.target.value = ''
+  if (fileInput.value) {
+    fileInput.value.value = ''
+  }
+  return false
+}
+
+function openFileDialog() {
+  fileInput.value?.click()
+}
+
+function handleFileChange(event) {
+  errorMessage.value = ''
+  selectFile(event.target.files[0])
+}
+
+function handleDragEnter() {
+  dragDepth += 1
+  isDragActive.value = true
+}
+
+function handleDragLeave() {
+  dragDepth = Math.max(dragDepth - 1, 0)
+  isDragActive.value = dragDepth > 0
+}
+
+function handleDrop(event) {
+  errorMessage.value = ''
+  dragDepth = 0
+  isDragActive.value = false
+  selectFile(event.dataTransfer.files[0])
 }
 
 watch(language, () => {
@@ -269,7 +299,22 @@ async function deleteSolution(id) {
       </div>
       <div class="form-row">
         <label>파일 선택</label>
-        <input ref="fileInput" type="file" :accept="fileAccept" @change="handleFileChange" />
+        <div
+          :class="['file-drop-zone', { active: isDragActive, selected: selectedFile }]"
+          role="button"
+          tabindex="0"
+          @click="openFileDialog"
+          @keydown.enter.prevent="openFileDialog"
+          @keydown.space.prevent="openFileDialog"
+          @dragenter.prevent="handleDragEnter"
+          @dragover.prevent
+          @dragleave.prevent="handleDragLeave"
+          @drop.prevent="handleDrop"
+        >
+          <input ref="fileInput" class="file-input" type="file" :accept="fileAccept" @change="handleFileChange" />
+          <strong>{{ selectedFile ? selectedFile.name : '파일을 드래그하거나 클릭해서 선택하세요' }}</strong>
+          <span>{{ getAllowedExtensionsText() }} 파일 업로드 가능</span>
+        </div>
         <p v-if="fileError" class="file-error">{{ fileError }}</p>
       </div>
       <p v-if="errorMessage" class="error">{{ errorMessage }}</p>
@@ -353,6 +398,55 @@ async function deleteSolution(id) {
   border: 1px solid #ddd;
   border-radius: 4px;
   font-size: 14px;
+}
+
+.file-drop-zone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 108px;
+  padding: 16px;
+  border: 2px dashed #c9d6e2;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #54616d;
+  cursor: pointer;
+  text-align: center;
+  transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+}
+
+.file-drop-zone:hover,
+.file-drop-zone:focus {
+  border-color: #4a90d9;
+  outline: none;
+}
+
+.file-drop-zone.active {
+  border-color: #1a56db;
+  background: #e8f0fe;
+  color: #1a56db;
+}
+
+.file-drop-zone.selected {
+  border-color: #4a90d9;
+  background: #f1f7ff;
+}
+
+.file-drop-zone strong {
+  max-width: 100%;
+  margin-bottom: 6px;
+  color: #333;
+  font-size: 14px;
+  word-break: break-all;
+}
+
+.file-drop-zone span {
+  font-size: 12px;
+}
+
+.file-input {
+  display: none;
 }
 
 .file-error {
