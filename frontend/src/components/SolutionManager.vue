@@ -15,6 +15,7 @@ const props = defineProps({
 })
 
 const maxSolutionsPerProblem = 20
+const maxCodeBytes = 60 * 1024
 
 // 풀이 목록
 const solutions = ref([])
@@ -90,6 +91,10 @@ function validateFile(file) {
 
   fileError.value = ''
   return true
+}
+
+function getCodeByteLength(code) {
+  return new TextEncoder().encode(code).length
 }
 
 function resetFileSelection() {
@@ -282,6 +287,11 @@ async function uploadFile() {
   if (!validateFile(file)) return
 
   const code = await file.text()
+
+  if (getCodeByteLength(code) > maxCodeBytes) {
+    errorMessage.value = '소스 코드는 최대 60KB까지 업로드할 수 있습니다.'
+    return
+  }
 
   const solution = {
     algorithm: algorithm.value,

@@ -1,5 +1,6 @@
 package com.algolist.backend.solution;
 
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -14,7 +15,10 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class SolutionServiceImpl implements SolutionService {
 
+	// 문제별로 저장할 수 있는 최대 풀이의 수
 	private static final int MAX_SOLUTIONS_PER_USER_PROBLEM = 20;
+	// 코드의 최대 크기(60KB, 데이터베이스 자료형인 TEXT는 64KB가 제한)
+	private static final int MAX_CODE_BYTES = 60 * 1024;
 
 	private static final Map<String, List<String>> ALLOWED_FILE_EXTENSIONS = Map.of(
 			"java", List.of("java", "txt"),
@@ -102,6 +106,7 @@ public class SolutionServiceImpl implements SolutionService {
 		solution.setFileName(solution.getFileName().trim());
 
 		validateFileExtension(solution);
+		validateCodeLength(solution);
 	}
 
 	// 파일 확장자명을 확인해서 잘못된 파일이 들어오지 않도록 제한
@@ -114,6 +119,13 @@ public class SolutionServiceImpl implements SolutionService {
 		String extension = StringUtils.getFilenameExtension(solution.getFileName());
 		if (extension == null || !allowedExtensions.contains(extension.toLowerCase(Locale.ROOT))) {
 			throw new IllegalArgumentException("선택한 언어와 맞는 소스 코드 파일만 업로드할 수 있습니다.");
+		}
+	}
+
+	private void validateCodeLength(SolutionDto solution) {
+		int codeBytes = solution.getCode().getBytes(StandardCharsets.UTF_8).length;
+		if (codeBytes > MAX_CODE_BYTES) {
+			throw new IllegalArgumentException("소스 코드는 최대 60KB까지 업로드할 수 있습니다.");
 		}
 	}
 }
