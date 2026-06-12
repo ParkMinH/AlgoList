@@ -24,7 +24,7 @@ public class SolutionServiceImpl implements SolutionService {
 	private static final int MAX_CODE_BYTES = 60 * 1024;
 	// 허용하는 풀이 유형의 종류(잘못된 요청 방지)
 	private static final Set<String> ALLOWED_TYPES = Set.of("FIRST", "RECAP", "OPT");
-
+	// 허용되는 파일 확장자명의 종류(다른 확장자명인 파일이 들어오지 않도록 방지)
 	private static final Map<String, List<String>> ALLOWED_FILE_EXTENSIONS = Map.of(
 			"java", List.of("java", "txt"),
 			"python", List.of("py", "txt"),
@@ -110,10 +110,15 @@ public class SolutionServiceImpl implements SolutionService {
 		solution.setLanguage(solution.getLanguage().trim().toLowerCase(Locale.ROOT));
 		solution.setFileName(solution.getFileName().trim());
 
+		// 알고리즘 길이가 허용된 길이 이내인지 확인
 		validateTextLength(solution.getAlgorithm(), MAX_ALGORITHM_LENGTH, "주요 알고리즘");
+		// 풀이 유형이 올바른 타입인지 확인(FIRST, RECAP, OPT)
 		validateType(solution.getType());
+		// 언어가 올바른 종류인지 확인(java, python, cpp)
 		validateLanguage(solution.getLanguage());
+		// 파일 확장자명을 확인해서 올바른 파일인지 확인
 		validateFileExtension(solution);
+		// 용량을 초과하지 않는 코드 파일인지 확인
 		validateCodeLength(solution);
 	}
 
